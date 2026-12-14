@@ -23,6 +23,18 @@ The app can use Supabase Auth and a private per-student JSON record with row-lev
 5. Choose the desired email-confirmation policy in Supabase Auth. Password reset emails are sent by Supabase and require its email delivery settings to be configured for production.
 6. Serve the `outputs` folder over HTTPS in production. Browser notifications and secure authentication depend on a secure origin.
 
+### Google sign-in
+
+The login and registration screens include a Google sign-in button. To enable it:
+
+1. In Google Cloud, create an OAuth client ID for a **Web application**.
+2. Add `https://nanayawbuckmanc95-oss.github.io` as an authorized JavaScript origin.
+3. Add the callback URL shown in Supabase under **Authentication → Sign In / Providers → Google** as an authorized redirect URI in Google Cloud. For this project it should be `https://lwcrqjxrjkjcsstihfwy.supabase.co/auth/v1/callback`.
+4. Enable Google in Supabase and enter the Google client ID and client secret there. Never put the client secret in `config.js` or any browser code.
+5. Keep `https://nanayawbuckmanc95-oss.github.io/Peer-link/` in Supabase's auth redirect allowlist.
+
+The Google button uses the current app URL as the post-login destination, including the `/Peer-link/` path. Supabase's Google provider requires a Google Cloud OAuth client and its callback URI to be configured before sign-in can succeed. See the [Supabase Google sign-in guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
+
 The schema restricts student records and device rows to the authenticated owner with row-level security. Realtime updates help keep open devices in sync. Concurrent edits use a version check; if another device saved first, StudentHub reloads the newer record and asks the student to retry the change rather than silently overwriting it.
 
 Without valid Supabase configuration, StudentHub runs in local demonstration mode. Its local accounts and password reset are stored only in that browser profile. They are not secure server accounts and do not sync or recover across devices. Do not use demo mode for real sensitive academic records.
