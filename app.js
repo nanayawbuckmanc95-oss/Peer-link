@@ -341,7 +341,7 @@ function lineChart(){
   })),
   path=points.map((p,i)=>`${i?'L':'M'}${p.x},${p.y}`).join(' '),
   fill=`${path} L${points.at(-1).x},${H-B} L${points[0].x},${H-B} Z`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="GPA history chart"><defs><linearGradient id="gradient" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5147e8" stop-opacity=".2"/><stop offset="1" stop-color="#5147e8" stop-opacity="0"/></linearGradient></defs>${[0,.25,.5,.75,1].map(v=>`<line class="chart-grid" x1="${L}" x2="${W-R}" y1="${T+v*(H-T-B)}" y2="${T+v*(H-T-B)}"/><text class="chart-label" x="0" y="${T+v*(H-T-B)+3}">${num(max*(1-v),0)}</text>`).join('')}<path class="chart-fill" d="${fill}"/><path class="chart-line" d="${path}"/>${points.map((p,i)=>`<circle class="chart-dot" cx="${p.x}" cy="${p.y}" r="4"><title>${escapeHTML(values[i].name)}: ${num(values[i].gpa)}</title></circle><text class="chart-label" text-anchor="middle" x="${p.x}" y="${H-5}">${escapeHTML(values[i].name.slice(0,11))}</text>`).join('')}</svg>`
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="GPA history chart"><defs><linearGradient id="gradient" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3d61d9" stop-opacity=".2"/><stop offset="1" stop-color="#3d61d9" stop-opacity="0"/></linearGradient></defs>${[0,.25,.5,.75,1].map(v=>`<line class="chart-grid" x1="${L}" x2="${W-R}" y1="${T+v*(H-T-B)}" y2="${T+v*(H-T-B)}"/><text class="chart-label" x="0" y="${T+v*(H-T-B)+3}">${num(max*(1-v),0)}</text>`).join('')}<path class="chart-fill" d="${fill}"/><path class="chart-line" d="${path}"/>${points.map((p,i)=>`<circle class="chart-dot" cx="${p.x}" cy="${p.y}" r="4"><title>${escapeHTML(values[i].name)}: ${num(values[i].gpa)}</title></circle><text class="chart-label" text-anchor="middle" x="${p.x}" y="${H-5}">${escapeHTML(values[i].name.slice(0,11))}</text>`).join('')}</svg>`
 }
 function courseName(id){
   return db.courses.find(c=>c.id===id)?.code||'No course'
@@ -351,16 +351,20 @@ function openModal(title,body,onSave,submit='Save'){
   modal.className='modal-backdrop';
   modal.innerHTML=`<section class="modal"><header class="modal-head"><h2>${title}</h2><button class="modal-x" aria-label="Close">×</button></header><form class="modal-body" id="modalForm">${body}<div class="modal-actions"><button type="button" class="btn btn-secondary" id="cancelModal">Cancel</button><button class="btn btn-primary" type="submit">${submit}</button></div></form></section>`;
   document.body.appendChild(modal);
+  const currentModal=modal;
   const close=()=>{
-    modal?.remove();
-    modal=null
+    if(!currentModal.isConnected)return;
+    if(modal===currentModal)modal=null;
+    currentModal.classList.add('is-closing');
+    const closeDelay=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:180;
+    window.setTimeout(()=>currentModal.remove(),closeDelay)
   };
-  $('.modal-x',modal).onclick=close;
-  $('#cancelModal',modal).onclick=close;
-  modal.onclick=e=>{
-    if(e.target===modal)close()
+  $('.modal-x',currentModal).onclick=close;
+  $('#cancelModal',currentModal).onclick=close;
+  currentModal.onclick=e=>{
+    if(e.target===currentModal)close()
   };
-  $('#modalForm',modal).onsubmit=async e=>{
+  $('#modalForm',currentModal).onsubmit=async e=>{
     e.preventDefault();
     const btn=$('button[type=submit]',e.currentTarget);
     btn.disabled=true;
@@ -681,7 +685,7 @@ function wrappedSlides(){
   ];
 }
 function wrappedPage(el){const slides=wrappedSlides(),s=slides[wrappedSlide]||slides[0];el.innerHTML=head('Student Wrapped','A personal recap drawn from your saved academic records.')+`<article class="card wrapped-card"><div class="wrapped-kicker">${s.kicker}</div><div class="wrapped-progress"><i style="width:${(wrappedSlide+1)/slides.length*100}%"></i></div><h2>${s.title}</h2><p>${s.body}</p><div class="wrapped-metric">${s.metric}</div><p>${s.detail||''}</p>${s.achievements?`<div class="achievement-grid">${s.achievements.length?s.achievements.map(a=>`<div class="achievement"><span>${a[0]}</span><strong>${escapeHTML(a[1])}</strong><small>${escapeHTML(a[2])}</small></div>`).join(''):'<div class="achievement">No achievements yet. Keep records up to date to see earned badges.</div>'}</div>`:''}<div class="wrapped-controls"><button class="btn btn-secondary" id="wrappedPrev" ${wrappedSlide===0?'disabled':''}>← Previous</button><span class="wrapped-count">${wrappedSlide+1} / ${slides.length}</span><button class="btn btn-secondary" id="wrappedNext" ${wrappedSlide===slides.length-1?'disabled':''}>Next →</button></div><div style="display:flex;gap:9px;margin-top:19px"><button class="btn btn-secondary" id="wrappedShare">Share summary</button><button class="btn btn-secondary" id="wrappedDownload">Download recap card</button><button class="btn btn-secondary" id="wrappedPrint">Print / save PDF</button></div></article>`;$('#wrappedPrev').onclick=()=>{wrappedSlide=Math.max(0,wrappedSlide-1);wrappedPage(el)};$('#wrappedNext').onclick=()=>{wrappedSlide=Math.min(slides.length-1,wrappedSlide+1);wrappedPage(el)};$('#wrappedShare').onclick=async()=>{const text=`Student Wrapped · ${s.title}: ${s.metric}. ${s.detail||''}`;if(navigator.share)await navigator.share({title:'Student Wrapped',text});else if(navigator.clipboard){await navigator.clipboard.writeText(text);showToast('Summary copied to clipboard.')}else showToast(text)};$('#wrappedDownload').onclick=()=>downloadWrappedCard(s);$('#wrappedPrint').onclick=()=>window.print()}
-function downloadWrappedCard(s){const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1350;const c=canvas.getContext('2d'),g=c.createLinearGradient(0,0,1080,1350);g.addColorStop(0,'#5147e8');g.addColorStop(1,'#171b36');c.fillStyle=g;c.fillRect(0,0,1080,1350);c.fillStyle='#e4e1ff';c.font='700 32px sans-serif';c.fillText('STUDENT WRAPPED',88,120);c.fillStyle='#fff';c.font='800 62px sans-serif';wrapCanvasText(c,s.title,88,270,900,80);c.font='800 94px sans-serif';wrapCanvasText(c,String(s.metric),88,560,900,115);c.font='400 34px sans-serif';wrapCanvasText(c,String(s.detail||''),88,800,900,52);c.font='400 24px sans-serif';c.fillStyle='#d0ccff';c.fillText('Generated from your saved records · StudentHub',88,1235);const a=document.createElement('a');a.download='student-wrapped.png';a.href=canvas.toDataURL('image/png');a.click()}
+function downloadWrappedCard(s){const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1350;const c=canvas.getContext('2d'),g=c.createLinearGradient(0,0,1080,1350);g.addColorStop(0,'#3d61d9');g.addColorStop(1,'#171b36');c.fillStyle=g;c.fillRect(0,0,1080,1350);c.fillStyle='#e4e1ff';c.font='700 32px sans-serif';c.fillText('STUDENT WRAPPED',88,120);c.fillStyle='#fff';c.font='800 62px sans-serif';wrapCanvasText(c,s.title,88,270,900,80);c.font='800 94px sans-serif';wrapCanvasText(c,String(s.metric),88,560,900,115);c.font='400 34px sans-serif';wrapCanvasText(c,String(s.detail||''),88,800,900,52);c.font='400 24px sans-serif';c.fillStyle='#d0ccff';c.fillText('Generated from your saved records · StudentHub',88,1235);const a=document.createElement('a');a.download='student-wrapped.png';a.href=canvas.toDataURL('image/png');a.click()}
 function wrapCanvasText(c,text,x,y,maxWidth,lineHeight){let line='';for(const word of text.split(' ')){const test=line?`${line} ${word}`:word;if(c.measureText(test).width>maxWidth&&line){c.fillText(line,x,y);line=word;y+=lineHeight}else line=test}if(line)c.fillText(line,x,y)}
 function helpPage(el){supportPage(el)}
 function startReminders(){clearInterval(window.studenthubReminderTimer);const check=()=>{if(!db?.profile?.remindersEnabled)return;const now=Date.now(),records=[...(db.deadlines||[]),...(db.tasks||[])].filter(x=>!x.completed&&x.due&&x.reminderHours!==0);for(const item of records){const due=new Date(`${item.due}T23:59:00`).getTime(),hours=Number(item.reminderHours??db.profile.reminderHours??24),key=`studenthub:reminded:${user.id||user.email}:${item.id}:${item.due}`;if(due-hours*3600000<=now&&!localStorage.getItem(key)){localStorage.setItem(key,'1');if('Notification'in window&&Notification.permission==='granted')new Notification('StudentHub deadline reminder',{body:`${item.title} is due ${dateFmt(item.due)}.`});else showToast(`Reminder: ${item.title} is due ${dateFmt(item.due)}.`)}}};check();window.studenthubReminderTimer=setInterval(check,300000)}
