@@ -126,14 +126,25 @@ function authPage(mode='login',message=''){
   const register=mode==='register',reset=mode==='reset',update=mode==='update-password';
   const needsEmail=!update,needsPassword=!reset;
   $('#app').innerHTML=`<div class="auth-screen"><aside class="auth-art"><div class="brand"><span class="brandmark">${icon('book',20)}</span>StudentHub</div><div class="auth-copy"><p class="eyebrow" style="color:#9a91ff">YOUR ACADEMIC WORKSPACE</p><h1>Stay on top of your semester.</h1><p>Courses, grades, deadlines, attendance and your academic recap, in one place.</p><div class="auth-points"><div class="auth-point"><span>${icon('chart',14)}</span> Your progress, made clear</div><div class="auth-point"><span>${icon('calendar',14)}</span> Every deadline in one place</div><div class="auth-point"><span>${icon('target',14)}</span> Your data syncs across devices</div></div></div><div class="auth-foot">Private student accounts · Powered by Supabase</div></aside><main class="auth-main"><section class="auth-box"><h2>${update?'Choose a new password':reset?'Reset your password':register?'Create your account':'Welcome back'}</h2><p>${update?'Set a new password for your account.':reset?'We’ll email you a secure password reset link.':'Sign in to access your academic workspace.'}</p>${message?`<div class="alert">${escapeHTML(message)}</div><br>`:''}<form class="auth-form" id="authForm">${register?'<div class="form-group"><label for="authName">Full name</label><input class="field" id="authName" required maxlength="70" autocomplete="name" placeholder="Alex Morgan"></div>':''}${needsEmail?'<div class="form-group"><label for="authEmail">Email address</label><input class="field" id="authEmail" required type="email" autocomplete="email" placeholder="you@example.com"></div>':''}${needsPassword?`<div class="form-group"><label for="authPassword">${update?'New password':'Password'}</label><input class="field" id="authPassword" required type="password" minlength="8" autocomplete="${register||update?'new-password':'current-password'}" placeholder="At least 8 characters"></div>`:''}<button class="btn btn-primary" type="submit">${update?'Update password':reset?'Send reset link':register?'Create account':'Log in'} ${icon('grid',14)}</button></form><div class="auth-links">${update?'':reset?'<button class="text-btn" data-auth="login">← Back to login</button>':register?'<button class="text-btn" data-auth="login">I already have an account</button>':'<button class="text-btn" data-auth="reset">Forgot password?</button><button class="text-btn" data-auth="register">Create account</button>'}</div><div class="auth-note">${supabaseClient?'Your records sync securely through your Supabase project.':'Supabase is not configured yet. Add your project URL and anon key in config.js, then run supabase/schema.sql.'}</div></section></main></div>`;
+  if(supabaseClient&&!reset&&!update){
+    $('#authForm').insertAdjacentHTML('afterend',`<div class="auth-divider" aria-hidden="true"><span>or</span></div><button class="btn btn-google" id="googleAuth" type="button"><span class="google-mark" aria-hidden="true">G</span>Continue with Google</button>`);
+  }
+  const googleButton=$('#googleAuth');
+  if(googleButton)googleButton.onclick=async()=>{
+    googleButton.disabled=true;googleButton.innerHTML='<span class="google-mark" aria-hidden="true">G</span>Connecting to Google…';
+    try{
+      const {error}=await supabaseClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+      if(error)throw error;
+    }catch(err){authPage(mode,err.message||'Unable to start Google sign-in. Please try again.')}
+  };
   $$('[data-auth]').forEach(b=>b.onclick=()=>authPage(b.dataset.auth));
   $('#authForm').onsubmit=async e=>{
     e.preventDefault();const submit=$('button[type=submit]',e.currentTarget);submit.disabled=true;submit.textContent='Please wait…';
     const email=needsEmail?$('#authEmail').value.trim().toLowerCase():'';const password=needsPassword?$('#authPassword').value:'';
     try{
       if(supabaseClient){
-        if(register){const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:$('#authName').value.trim()}}});if(error)throw error;if(data.session)await startStudent(data.user,true);else authPage('login','Check your email to confirm your account, then log in.')}
-        else if(reset){const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;authPage('login','If an account exists for that email, a reset link has been sent.')}
+        if(register){const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:$('#authName').value.trim()},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;if(data.session)await startStudent(data.user,true);else authPage('login','Check your email to confirm your account, then log in.')}
+        else if(reset){const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;authPage('login','If an account exists for that email, a reset link has been sent.')}
         else if(update){const {error}=await supabaseClient.auth.updateUser({password});if(error)throw error;authPage('login','Password updated. Please log in again.')}
         else{const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;await startStudent(data.user,true)}
       }else{
