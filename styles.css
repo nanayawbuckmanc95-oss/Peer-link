@@ -306,3 +306,5 @@ html{scroll-behavior:smooth;scroll-padding-top:90px}
   .card,.sidebar,.topbar,.auth-box,.modal{border-color:var(--line)}
 }
 @supports not ((backdrop-filter:blur(1px))){.sidebar,.topbar,.auth-box,.modal{background:var(--panel)}}
+
+
